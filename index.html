@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zero-Leak Budget Audit Radar</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090d16',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg-main: #f8fafc;
+      --bg-card: rgba(255, 255, 255, 0.92);
+      --border-card: rgba(226, 232, 240, 0.95);
+      --grid-line: rgba(148, 163, 184, 0.12);
+    }
+    html.dark {
+      --bg-main: #090d16;
+      --bg-card: rgba(15, 23, 42, 0.82);
+      --border-card: rgba(30, 41, 59, 0.9);
+      --grid-line: rgba(30, 41, 59, 0.28);
+    }
+
+    body {
+      background-color: var(--bg-main);
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .bg-grid-pattern {
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(34, 211, 238, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 88% 0%, rgba(244, 63, 94, 0.06) 0%, transparent 38%),
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-card);
+    }
+
+    @keyframes toastIn {
+      from { transform: translateX(110%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .toast-in { animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes scanLaser {
+      0% { top: 0%; }
+      50% { top: 92%; }
+      100% { top: 0%; }
+    }
+    .laser-line {
+      position: absolute;
+      left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, #22d3ee, #a5f3fc, #22d3ee, transparent);
+      box-shadow: 0 0 10px #22d3ee;
+      animation: scanLaser 1.6s ease-in-out infinite;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .no-print { display: none !important; }
+      #printReportArea { display: block !important; }
+    }
+  </style>
+</head>
+<body class="bg-grid-pattern text-slate-900 dark:text-slate-100 min-h-screen antialiased selection:bg-cyan-500/30">
+
+  <!-- ===================================================================== -->
+  <!-- 1. FIRST-RUN SETUP WIZARD (CLEAN START — ZERO DUMMY DATA)             -->
+  <!-- ===================================================================== -->
+  <div id="setupWizardScreen" class="no-print hidden min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="glass-card rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-6">
+      <!-- Brand Header -->
+      <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center text-cyan-500 dark:text-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.2)]">
+            <i data-lucide="radar" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Zero-Leak Budget Audit Radar
+            </h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Configure your real treasury workspace — zero dummy data.</p>
+          </div>
+        </div>
+        <button onclick="toggleTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300 cursor-pointer" title="Toggle Dark/Light Mode">
+          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Step Indicator -->
+      <div class="flex items-center gap-3 text-xs font-semibold">
+        <div id="wizStepBadge1" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30">
+          <span class="w-4 h-4 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center text-[10px] font-bold">1</span>
+          Workspace &amp; Budget
+        </div>
+        <div class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></div>
+        <div id="wizStepBadge2" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+          <span class="w-4 h-4 rounded-full bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-300 flex items-center justify-center text-[10px] font-bold">2</span>
+          Categories &amp; Caps
+        </div>
+      </div>
+
+      <!-- STEP 1 -->
+      <div id="wizStep1" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Organization / Fest / Club Name</label>
+          <input type="text" id="wizName" placeholder="e.g., Samagra Tech Fest 2026 Treasury" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Currency</label>
+            <select id="wizCurrency" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500">
+              <option value="INR">₹ INR (Indian Rupee)</option>
+              <option value="USD">$ USD (US Dollar)</option>
+              <option value="EUR">€ EUR (Euro)</option>
+              <option value="GBP">£ GBP (British Pound)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Total Approved Budget (Any Amount)</label>
+            <input type="number" id="wizBudget" min="100" step="100" placeholder="Enter your exact total budget (e.g., 75000)" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Valid Audit Window — Start Date</label>
+            <input type="date" id="wizStart" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Valid Audit Window — End Date</label>
+            <input type="date" id="wizEnd" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500" />
+          </div>
+        </div>
+
+        <div id="wizStep1Error" class="hidden text-xs text-rose-500 font-medium"></div>
+
+        <div class="flex justify-end pt-2">
+          <button onclick="goToWizardStep2()" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wide inline-flex items-center gap-2 shadow-lg shadow-cyan-500/20 cursor-pointer">
+            Next: Configure Categories <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div id="wizStep2" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Quick-Start Category Structure (Uses YOUR Budget):</span>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applyWizardTemplate('empty')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer">Empty Custom</button>
+            <button type="button" onclick="applyWizardTemplate('fest')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30 cursor-pointer">College Fest Categories</button>
+            <button type="button" onclick="applyWizardTemplate('club')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 cursor-pointer">Student Club Categories</button>
+          </div>
+        </div>
+
+        <!-- Allocated vs Unallocated Progress -->
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="flex justify-between text-xs font-mono">
+            <span class="text-slate-500 dark:text-slate-400">Allocated: <strong id="wizAllocText" class="text-slate-900 dark:text-white">0</strong></span>
+            <span class="text-slate-500 dark:text-slate-400">Unallocated: <strong id="wizUnallocText" class="text-emerald-500">0</strong></span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div id="wizAllocBar" class="h-full bg-cyan-500 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Category Rows -->
+        <div id="wizCatList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+
+        <button type="button" onclick="addWizardCategoryRow()" class="w-full py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-cyan-500 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-cyan-500 transition cursor-pointer">
+          + Add Custom Category
+        </button>
+
+        <div id="wizStep2Error" class="hidden text-xs text-rose-500 font-medium"></div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button onclick="backToWizardStep1()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs cursor-pointer">
+            ← Back
+          </button>
+          <button onclick="finishWizardSetup()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold text-xs uppercase tracking-wide inline-flex items-center gap-2 shadow-lg shadow-cyan-500/20 cursor-pointer">
+            <i data-lucide="shield-check" class="w-4 h-4"></i> Launch My Workspace
+          </button>
+        </div>
+      </div>
+
+      <!-- Optional Sandbox Entry for Instant Hackathon Testing -->
+      <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+        <span class="text-slate-500 dark:text-slate-400">Want to test the 5-rule radar engine right away?</span>
+        <button onclick="launchSandboxFromWelcome()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/30 transition cursor-pointer">
+          <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+          Launch Demo Sandbox (Try with Sample Traps)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN SAAS APPLICATION SHELL                                        -->
+  <!-- ===================================================================== -->
+  <div id="appShell" class="no-print hidden min-h-screen flex flex-col">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 h-16 border-b border-slate-200 dark:border-slate-800/90 bg-white/90 dark:bg-[#090d16]/90 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center text-cyan-500 dark:text-cyan-400 shrink-0">
+          <i data-lucide="radar" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+              Zero-Leak Budget Audit Radar
+            </h1>
+            <span id="headerModePill" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">
+              LIVE WORKSPACE
+            </span>
+          </div>
+          <p id="headerWorkspaceName" class="text-[11px] text-slate-500 dark:text-slate-400 truncate"></p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Sandbox Mode Pill + Theme Toggle -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="sandboxToggleBtn"
+          onclick="toggleSandboxMode()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer"
+        >
+          <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+          <span id="sandboxToggleLabel">Sandbox Mode</span>
+        </button>
+
+        <button onclick="toggleTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer" title="Toggle Dark / Light Mode">
+          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Body: Collapsible Left Sidebar + Main Content -->
+    <div class="flex-1 flex relative">
+
+      <!-- Mobile Sidebar Backdrop -->
+      <div id="mobileBackdrop" onclick="toggleMobileSidebar()" class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-xs lg:hidden"></div>
+
+      <!-- Left Sidebar Navigation -->
+      <aside id="sidebarNav" class="fixed lg:sticky top-16 left-0 z-40 h-[calc(100vh-4rem)] w-64 border-r border-slate-200 dark:border-slate-800/90 bg-white/95 dark:bg-[#090d16]/95 backdrop-blur-md p-3 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+        <nav class="space-y-1">
+          <button onclick="switchView('dashboard')" id="nav-dashboard" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard &amp; Radar</span>
+          </button>
+          <button onclick="switchView('intake')" id="nav-intake" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <span class="flex items-center gap-2.5"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Add / Bulk Import</span>
+          </button>
+          <button onclick="switchView('approved')" id="nav-approved" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <span class="flex items-center gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4"></i> Approved Ledger</span>
+            <span id="badgeApproved" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">0</span>
+          </button>
+          <button onclick="switchView('quarantine')" id="nav-quarantine" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <span class="flex items-center gap-2.5"><i data-lucide="shield-alert" class="w-4 h-4"></i> Quarantine Vault</span>
+            <span id="badgeQuarantine" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/20 text-rose-600 dark:text-rose-300">0</span>
+          </button>
+          <button onclick="switchView('settings')" id="nav-settings" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <span class="flex items-center gap-2.5"><i data-lucide="sliders" class="w-4 h-4"></i> Budgets &amp; Settings</span>
+          </button>
+          <button onclick="switchView('audit')" id="nav-audit" class="side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <span class="flex items-center gap-2.5"><i data-lucide="link-2" class="w-4 h-4"></i> Audit Trail</span>
+            <span id="badgeAudit" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300">0</span>
+          </button>
+        </nav>
+
+        <!-- Bottom Status Card -->
+        <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] font-mono">
+            <span class="text-slate-500 dark:text-slate-400">ENGINE STATUS</span>
+            <span class="text-emerald-500 font-bold">● 5 RULES ARMED</span>
+          </div>
+          <div id="sidebarWindowText" class="text-[10px] font-mono text-slate-500 dark:text-slate-400"></div>
+        </div>
+      </aside>
+
+      <!-- Main Workspace Canvas -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto pb-24">
+
+        <!-- =============================================================== -->
+        <!-- VIEW 1: DASHBOARD & LIVE AUDIT RADAR                            -->
+        <!-- =============================================================== -->
+        <section id="view-dashboard" class="space-y-6">
+          <!-- KPI Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="glass-card rounded-2xl p-4">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Budget</span>
+                <span class="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-500"><i data-lucide="landmark" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpiTotalBudget" class="mt-2 text-2xl font-bold font-mono text-slate-900 dark:text-white">0</div>
+              <div id="kpiWindowMeta" class="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400"></div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Approved Spend</span>
+                <span class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpiApprovedSpend" class="mt-2 text-2xl font-bold font-mono text-emerald-500">0</div>
+              <div class="mt-1 flex justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <span id="kpiApprovedCount">0 verified</span>
+                <span id="kpiUsedPct" class="text-emerald-500 font-semibold">0%</span>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Remaining Balance</span>
+                <span class="p-1.5 rounded-lg bg-blue-500/10 text-blue-500"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpiRemaining" class="mt-2 text-2xl font-bold font-mono text-slate-900 dark:text-white">0</div>
+              <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Quarantined claims excluded</div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 border-rose-500/40">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-500 dark:text-rose-400">Blocked / Leaked Savings</span>
+                <span class="p-1.5 rounded-lg bg-rose-500/15 text-rose-500"><i data-lucide="shield-alert" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpiBlocked" class="mt-2 text-2xl font-bold font-mono text-rose-500">0</div>
+              <div id="kpiBlockedCount" class="mt-1 text-[11px] font-mono text-rose-400">0 traps quarantined</div>
+            </div>
+          </div>
+
+          <!-- Radar + Category Progress Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Interactive HTML5 Canvas Live Audit Radar -->
+            <div class="lg:col-span-7 glass-card rounded-2xl overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Live Audit Radar</h2>
+                </div>
+                <div class="flex items-center gap-3 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Verified</span>
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Quarantined</span>
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Override</span>
+                </div>
+              </div>
+
+              <div class="relative p-5 flex items-center justify-center min-h-[340px]">
+                <canvas id="radarCanvas" class="w-full max-w-[330px] aspect-square cursor-pointer"></canvas>
+
+                <!-- Hover Tooltip -->
+                <div id="radarTooltip" class="hidden pointer-events-none absolute z-20 px-3 py-2 rounded-xl bg-slate-950/95 border border-cyan-500/40 text-xs text-white shadow-xl"></div>
+
+                <!-- Empty State Overlay when 0 transactions -->
+                <div id="radarEmptyOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-white/70 dark:bg-[#090d16]/75 backdrop-blur-[2px] p-6 text-center">
+                  <div class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-600 dark:text-cyan-300 text-[11px] font-mono font-bold mb-2">
+                    RADAR ARMED — AWAITING FIRST CLAIM
+                  </div>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 max-w-xs mb-4">
+                    Submit your first real expense claim or toggle Sandbox Mode to see live trap interception.
+                  </p>
+                  <div class="flex flex-wrap justify-center gap-2">
+                    <button onclick="switchView('intake')" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs cursor-pointer">
+                      + Add First Claim
+                    </button>
+                    <button onclick="toggleSandboxMode()" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-300 border border-amber-500/30 font-semibold text-xs cursor-pointer">
+                      Open Demo Sandbox
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right 5 Cols: Category Budget Progress + Quick Claim Entry -->
+            <div class="lg:col-span-5 space-y-6">
+              <div class="glass-card rounded-2xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Category Budget Progress</h2>
+                  <button onclick="switchView('settings')" class="text-[11px] font-semibold text-cyan-500 hover:underline cursor-pointer">Edit Caps</button>
+                </div>
+                <div id="dashCategoryBars" class="space-y-3"></div>
+              </div>
+
+              <!-- Quick Claim Entry Card -->
+              <div class="glass-card rounded-2xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Quick Claim Scan</h2>
+                  <button onclick="switchView('intake')" class="text-[11px] font-semibold text-cyan-500 hover:underline cursor-pointer">Full Form &amp; CSV →</button>
+                </div>
+                <form onsubmit="handleQuickClaimSubmit(event)" class="space-y-2.5">
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="qVendor" required placeholder="Vendor Name" class="px-3 py-2 rounded-lg bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs" />
+                    <select id="qCategory" required class="px-3 py-2 rounded-lg bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs"></select>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="number" id="qAmount" required min="1" placeholder="Amount" class="px-3 py-2 rounded-lg bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+                    <input type="text" id="qRefId" required placeholder="UPI / Ref ID" class="px-3 py-2 rounded-lg bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono uppercase" />
+                  </div>
+                  <button type="submit" class="w-full py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wide cursor-pointer">
+                    Scan &amp; Submit Claim
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VIEW 2: ADD / BULK IMPORT                                       -->
+        <!-- =============================================================== -->
+        <section id="view-intake" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Full Claim Submission Form -->
+          <div class="lg:col-span-7 glass-card rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="scan-line" class="w-4 h-4 text-cyan-500"></i> Full Expense Claim Submission
+              </h2>
+              <span class="text-[10px] font-mono text-cyan-500 uppercase">5-Rule Deterministic Scan</span>
+            </div>
+
+            <form id="fullClaimForm" onsubmit="handleFullClaimSubmit(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Claimant / Team Name</label>
+                  <input type="text" id="fClaimant" required placeholder="e.g., Stage Team / Aarav" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vendor Name</label>
+                  <input type="text" id="fVendor" required placeholder="e.g., SoundCraft Pro AV" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Category</label>
+                  <select id="fCategory" required class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Amount</label>
+                  <input type="number" id="fAmount" required min="1" step="0.01" placeholder="Enter amount" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">UPI / Transaction Reference ID</label>
+                <input type="text" id="fRefId" required placeholder="e.g., UPI-8842109341" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono uppercase" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Receipt Date</label>
+                  <input type="date" id="fReceiptDate" required class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Submission Date</label>
+                  <input type="date" id="fSubmissionDate" required class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+                </div>
+              </div>
+
+              <!-- Receipt Image Upload + SHA-256 Fingerprint -->
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Receipt Image (Optional — Live SHA-256 Duplicate Scan)</label>
+                <div
+                  onclick="document.getElementById('fReceiptInput').click()"
+                  ondragover="event.preventDefault()"
+                  ondrop="handleReceiptDrop(event)"
+                  class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-cyan-500 bg-slate-50 dark:bg-[#090d16] p-3.5 text-center cursor-pointer transition"
+                >
+                  <input type="file" id="fReceiptInput" accept="image/*" class="hidden" onchange="handleReceiptFile(this.files[0])" />
+                  <div id="receiptEmpty" class="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
+                    <i data-lucide="image-plus" class="w-4 h-4 text-cyan-500"></i>
+                    Drop receipt screenshot or <span class="text-cyan-500 underline">browse</span> to compute SHA-256 fingerprint
+                  </div>
+                  <div id="receiptLoaded" class="hidden flex items-center gap-3 text-left">
+                    <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-cyan-500/40 shrink-0">
+                      <img id="receiptThumb" src="" alt="Receipt" class="w-full h-full object-cover" />
+                      <div class="laser-line"></div>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div id="receiptName" class="text-xs font-semibold truncate"></div>
+                      <div id="receiptHashText" class="text-[10px] font-mono text-cyan-500 truncate"></div>
+                      <div id="receiptDupStatus" class="text-[10px] font-mono"></div>
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); clearReceipt()" class="p-1 text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs uppercase tracking-wide shadow-lg shadow-cyan-500/20 cursor-pointer">
+                Run 5-Rule Deterministic Audit &amp; Submit
+              </button>
+            </form>
+          </div>
+
+          <!-- Drag & Drop CSV Bulk Importer -->
+          <div class="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-500"></i> CSV Bulk Import
+              </h2>
+              <button onclick="downloadCSVTemplate()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 cursor-pointer">
+                Download Template
+              </button>
+            </div>
+
+            <div
+              onclick="document.getElementById('csvInput').click()"
+              ondragover="event.preventDefault(); this.classList.add('border-emerald-500')"
+              ondragleave="this.classList.remove('border-emerald-500')"
+              ondrop="handleCSVDrop(event)"
+              class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50 dark:bg-[#090d16] p-8 text-center cursor-pointer transition"
+            >
+              <input type="file" id="csvInput" accept=".csv,text/csv" class="hidden" onchange="handleCSVFile(this.files[0])" />
+              <i data-lucide="upload-cloud" class="w-8 h-8 text-emerald-500 mx-auto mb-2"></i>
+              <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Drag &amp; drop your <span class="font-mono text-emerald-500">.csv</span> file here</p>
+              <p class="text-[11px] font-mono text-slate-500 mt-1">Claimant, Vendor, Category, Amount, ReceiptDate, SubmissionDate, RefID</p>
+            </div>
+
+            <div id="csvResultBox" class="hidden p-3.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono"></div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VIEW 3: APPROVED LEDGER                                         -->
+        <!-- =============================================================== -->
+        <section id="view-approved" class="hidden space-y-4">
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Approved Expense Ledger</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Verified claims that cleared all 5 deterministic audit rules.</p>
+              </div>
+              <button onclick="exportLedgerCSV()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 inline-flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Approved CSV
+              </button>
+            </div>
+
+            <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row gap-2.5">
+              <input type="text" id="appSearch" oninput="renderApproved()" placeholder="Search Claim ID, Vendor, Claimant, Ref ID..." class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs" />
+              <select id="appCatFilter" onchange="renderApproved()" class="px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs"></select>
+              <select id="appSort" onchange="renderApproved()" class="px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs">
+                <option value="newest">Newest First</option>
+                <option value="amountDesc">Highest Amount</option>
+                <option value="amountAsc">Lowest Amount</option>
+              </select>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 font-mono text-[11px] uppercase text-slate-500">
+                    <th class="py-3 px-4">ID</th>
+                    <th class="py-3 px-4">Vendor &amp; Claimant</th>
+                    <th class="py-3 px-4">Category</th>
+                    <th class="py-3 px-4">Ref ID</th>
+                    <th class="py-3 px-4">Date</th>
+                    <th class="py-3 px-4 text-right">Amount</th>
+                    <th class="py-3 px-4 text-center">Status</th>
+                    <th class="py-3 px-4 text-center">Inspect</th>
+                  </tr>
+                </thead>
+                <tbody id="approvedBody" class="divide-y divide-slate-200 dark:divide-slate-800/70"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VIEW 4: QUARANTINE VAULT                                        -->
+        <!-- =============================================================== -->
+        <section id="view-quarantine" class="hidden space-y-4">
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="shield-alert" class="w-4 h-4 text-rose-500"></i> Disputed / Review Quarantine Vault
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Flagged claims isolated with exact forensic reasons. Zero deductions from safe balance.</p>
+              </div>
+              <input type="text" id="quarSearch" oninput="renderQuarantine()" placeholder="Filter quarantined claims..." class="px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs" />
+            </div>
+            <div id="quarantineList" class="p-5 space-y-4"></div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VIEW 5: BUDGETS & SETTINGS                                      -->
+        <!-- =============================================================== -->
+        <section id="view-settings" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-6 glass-card rounded-2xl p-6 space-y-4">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-3">Workspace &amp; Audit Window</h2>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Workspace Name</label>
+                <input type="text" id="setName" onchange="saveWorkspaceSettings()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Total Budget</label>
+                  <input type="number" id="setTotalBudget" min="100" onchange="saveWorkspaceSettings()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Currency</label>
+                  <select id="setCurrency" onchange="saveWorkspaceSettings()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs">
+                    <option value="INR">₹ INR</option>
+                    <option value="USD">$ USD</option>
+                    <option value="EUR">€ EUR</option>
+                    <option value="GBP">£ GBP</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Audit Window Start</label>
+                  <input type="date" id="setStart" onchange="saveWorkspaceSettings()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Audit Window End</label>
+                  <input type="date" id="setEnd" onchange="saveWorkspaceSettings()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Data Portability & Executive Report -->
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Backups &amp; Reports</h3>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="exportJSONBackup()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30 cursor-pointer">Export JSON Backup</button>
+                <label class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 cursor-pointer">
+                  Import JSON Backup
+                  <input type="file" accept=".json" class="hidden" onchange="importJSONBackup(this.files[0])" />
+                </label>
+                <button onclick="printExecutiveReport()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 cursor-pointer">Print / PDF Report</button>
+                <button onclick="openModal('resetModal')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-500/30 cursor-pointer">Reset Workspace</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Category Caps Manager -->
+          <div class="lg:col-span-6 glass-card rounded-2xl p-6 space-y-4">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-3">Category Budget Caps</h2>
+            <div id="settingsCatList" class="space-y-2.5"></div>
+            <form onsubmit="addSettingsCategory(event)" class="pt-3 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+              <input type="color" id="addCatColor" value="#22d3ee" class="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent cursor-pointer" />
+              <input type="text" id="addCatName" required placeholder="Category name" class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs" />
+              <input type="number" id="addCatCap" required min="1" placeholder="Cap" class="w-28 px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs cursor-pointer">+ Add</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VIEW 6: IMMUTABLE HASH-CHAINED AUDIT TRAIL                      -->
+        <!-- =============================================================== -->
+        <section id="view-audit" class="hidden space-y-4">
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Immutable Hash-Chained Audit Trail</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Every claim scan, quarantine block, override, and budget edit is chained.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">CHAIN VERIFIED</span>
+            </div>
+            <div id="auditTrailList" class="p-5 space-y-2.5 font-mono text-xs"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- FLOATING SANDBOX TOOLBAR (ONLY VISIBLE IN SANDBOX MODE)             -->
+    <!-- =================================================================== -->
+    <div id="sandboxToolbar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-amber-500/50 shadow-[0_0_30px_rgba(245,158,11,0.25)] flex flex-wrap items-center justify-center gap-2.5 text-xs">
+      <span class="inline-flex items-center gap-1.5 font-mono font-bold text-amber-400 pr-2 border-r border-slate-700">
+        <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> SANDBOX MODE
+      </span>
+      <button id="btnStreamSim" onclick="toggleSandboxStream()" class="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold cursor-pointer">
+        Simulate Live Audit Stream
+      </button>
+      <button onclick="downloadSampleTrapCSV()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 font-semibold cursor-pointer">
+        Download Sample Trap CSV
+      </button>
+      <button onclick="toggleSandboxMode()" class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-semibold cursor-pointer">
+        Exit Sandbox
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS (FORENSIC INSPECT, TREASURER OVERRIDE, RESET WORKSPACE)        -->
+  <!-- ===================================================================== -->
+  <div id="forensicModal" class="no-print hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between sticky top-0 bg-white dark:bg-[#0f172a]">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Forensic Claim Inspection</h3>
+          <p id="forensicSub" class="text-[11px] font-mono text-slate-500"></p>
+        </div>
+        <button onclick="closeModal('forensicModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="forensicBody" class="p-6 space-y-4"></div>
+    </div>
+  </div>
+
+  <div id="overrideModal" class="no-print hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#0f172a] border border-amber-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <h3 class="text-sm font-bold text-slate-900 dark:text-white">Treasurer Override Authorization</h3>
+      <p id="overrideInfo" class="text-xs font-mono text-slate-500"></p>
+      <form onsubmit="submitOverride(event)" class="space-y-3">
+        <input type="hidden" id="overrideClaimId" />
+        <textarea id="overrideReason" required minlength="8" rows="3" placeholder="Enter written justification (strict budget cap check still applies)..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('overrideModal')" class="px-3.5 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer">Authorize Override</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="resetModal" class="no-print hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#0f172a] border border-rose-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <h3 class="text-sm font-bold text-slate-900 dark:text-white">Reset Workspace?</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">This deletes your saved workspace and returns to the clean First-Run Setup Wizard.</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('resetModal')" class="px-3.5 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 cursor-pointer">Cancel</button>
+        <button onclick="confirmResetWorkspace()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white cursor-pointer">Yes, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print / PDF Executive Audit Report Container -->
+  <div id="printReportArea" class="hidden p-8 text-slate-900 bg-white"></div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="no-print fixed top-20 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'zero_leak_radar_prod_v1';
+    const THEME_KEY = 'zero_leak_radar_theme';
+    const CURRENCY_SYMBOLS = { INR: '₹', USD: '$', EUR: '€', GBP: '£' };
+
+    let realState = null;       // Persisted user workspace
+    let sandboxState = null;    // Isolated in-memory demo workspace
+    let isSandbox = false;
+    let currentView = 'dashboard';
+    let streamTimer = null;
+    let pendingReceipt = null;  // { dataUrl, name, hash }
+    let wizardCats = [];
+
+    // Radar Canvas state
+    let radarAngle = 0;
+    let radarBlips = [];
+
+    function activeState() {
+      return isSandbox ? sandboxState : realState;
+    }
+
+    function saveRealState() {
+      if (isSandbox || !realState) return;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(realState)); } catch {}
+    }
+
+    function fmtMoney(amount) {
+      const s = activeState();
+      const cur = s?.config?.currency || 'INR';
+      const sym = CURRENCY_SYMBOLS[cur] || '₹';
+      const locale = cur === 'INR' ? 'en-IN' : 'en-US';
+      return sym + Number(amount || 0).toLocaleString(locale, { maximumFractionDigits: 2 });
+    }
+
+    function esc(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function norm(str) { return String(str || '').trim().toUpperCase(); }
+
+    function shortHash(str) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return ('00000000' + (h >>> 0).toString(16)).slice(-8).toUpperCase();
+    }
+
+    async function sha256Hex(arrayBuffer) {
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', arrayBuffer);
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16).toUpperCase();
+      }
+      const bytes = new Uint8Array(arrayBuffer);
+      let s = '';
+      for (let i = 0; i < Math.min(bytes.length, 4096); i++) s += String.fromCharCode(bytes[i]);
+      return 'FALLBACK-' + shortHash(s + bytes.length);
+    }
+
+    function logAudit(action, target, summary, severity = 'INFO') {
+      const st = activeState();
+      const prev = st.auditTrail.length ? st.auditTrail[0].hash : '00000000';
+      const time = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      const hash = shortHash(`${prev}|${time}|${action}|${target}|${summary}`);
+      st.auditTrail.unshift({ time, action, target, summary, severity, prev, hash });
+    }
+
+    // -----------------------------------------------------------------------
+    // THEME TOGGLE
+    // -----------------------------------------------------------------------
+    function toggleTheme() {
+      const html = document.documentElement;
+      const dark = html.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'light') document.documentElement.classList.remove('dark');
+      else document.documentElement.classList.add('dark');
+    }
+
+    // -----------------------------------------------------------------------
+    // 1. FIRST-RUN SETUP WIZARD
+    // -----------------------------------------------------------------------
+    function initWizardDefaults() {
+      const today = new Date().toISOString().slice(0, 10);
+      const end = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+      document.getElementById('wizStart').value = today;
+      document.getElementById('wizEnd').value = end;
+    }
+
+    function goToWizardStep2() {
+      const name = document.getElementById('wizName').value.trim();
+      const budget = Number(document.getElementById('wizBudget').value);
+      const start = document.getElementById('wizStart').value;
+      const end = document.getElementById('wizEnd').value;
+      const err = document.getElementById('wizStep1Error');
+
+      if (!name || !budget || budget < 100 || !start || !end || start > end) {
+        err.textContent = 'Please enter a workspace name, a valid total budget (≥ 100), and a valid Start → End date range.';
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
+      document.getElementById('wizStep1').classList.add('hidden');
+      document.getElementById('wizStep2').classList.remove('hidden');
+      document.getElementById('wizStepBadge2').className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30';
+
+      if (wizardCats.length === 0) {
+        wizardCats = [{ name: 'General Operations', cap: budget, color: '#22d3ee' }];
+      }
+      renderWizardCategories();
+    }
+
+    function backToWizardStep1() {
+      document.getElementById('wizStep2').classList.add('hidden');
+      document.getElementById('wizStep1').classList.remove('hidden');
+    }
+
+    function applyWizardTemplate(type) {
+      const budget = Number(document.getElementById('wizBudget').value) || 0;
+      if (type === 'empty') {
+        wizardCats = [{ name: '', cap: 0, color: '#22d3ee' }];
+      } else if (type === 'fest') {
+        wizardCats = [
+          { name: 'Stage & AV', cap: Math.round(budget * 0.30), color: '#22d3ee' },
+          { name: 'Catering & Food', cap: Math.round(budget * 0.25), color: '#10b981' },
+          { name: 'Tech & Printing', cap: Math.round(budget * 0.15), color: '#8b5cf6' },
+          { name: 'Logistics & Decor', cap: Math.round(budget * 0.15), color: '#f59e0b' },
+          { name: 'Hospitality & Prizes', cap: budget - Math.round(budget * 0.85), color: '#f43f5e' },
+        ];
+      } else if (type === 'club') {
+        wizardCats = [
+          { name: 'Workshops & Events', cap: Math.round(budget * 0.40), color: '#22d3ee' },
+          { name: 'Hardware & Licenses', cap: Math.round(budget * 0.30), color: '#8b5cf6' },
+          { name: 'Refreshments', cap: Math.round(budget * 0.15), color: '#10b981' },
+          { name: 'Marketing & Swag', cap: budget - Math.round(budget * 0.85), color: '#f59e0b' },
+        ];
+      }
+      renderWizardCategories();
+    }
+
+    function addWizardCategoryRow() {
+      const palette = ['#22d3ee', '#10b981', '#f59e0b', '#8b5cf6', '#f43f5e', '#3b82f6'];
+      wizardCats.push({ name: '', cap: 0, color: palette[wizardCats.length % palette.length] });
+      renderWizardCategories();
+    }
+
+    function renderWizardCategories() {
+      const budget = Number(document.getElementById('wizBudget').value) || 0;
+      const cur = CURRENCY_SYMBOLS[document.getElementById('wizCurrency').value] || '₹';
+      const alloc = wizardCats.reduce((s, c) => s + Number(c.cap || 0), 0);
+      const unalloc = budget - alloc;
+      const pct = budget > 0 ? Math.min(100, (alloc / budget) * 100) : 0;
+
+      document.getElementById('wizAllocText').textContent = `${cur}${alloc.toLocaleString()}`;
+      document.getElementById('wizUnallocText').textContent = `${cur}${unalloc.toLocaleString()}`;
+      document.getElementById('wizUnallocText').className = unalloc < 0 ? 'text-rose-500 font-bold' : 'text-emerald-500 font-bold';
+      document.getElementById('wizAllocBar').style.width = pct + '%';
+      document.getElementById('wizAllocBar').className = `h-full rounded-full transition-all duration-300 ${unalloc < 0 ? 'bg-rose-500' : 'bg-cyan-500'}`;
+
+      document.getElementById('wizCatList').innerHTML = wizardCats.map((c, i) => `
+        <div class="flex items-center gap-2">
+          <input type="color" value="${c.color}" onchange="wizardCats[${i}].color=this.value" class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent cursor-pointer shrink-0" />
+          <input type="text" value="${esc(c.name)}" placeholder="Category name" oninput="wizardCats[${i}].name=this.value" class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs" />
+          <input type="number" min="0" value="${c.cap}" oninput="wizardCats[${i}].cap=Number(this.value||0); updateWizardAllocBar()" class="w-28 px-3 py-2 rounded-xl bg-white dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 text-xs font-mono" />
+          <button type="button" onclick="wizardCats.splice(${i},1); renderWizardCategories()" class="p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function updateWizardAllocBar() {
+      const budget = Number(document.getElementById('wizBudget').value) || 0;
+      const cur = CURRENCY_SYMBOLS[document.getElementById('wizCurrency').value] || '₹';
+      const alloc = wizardCats.reduce((s, c) => s + Number(c.cap || 0), 0);
+      const unalloc = budget - alloc;
+      document.getElementById('wizAllocText').textContent = `${cur}${alloc.toLocaleString()}`;
+      document.getElementById('wizUnallocText').textContent = `${cur}${unalloc.toLocaleString()}`;
+      document.getElementById('wizUnallocText').className = unalloc < 0 ? 'text-rose-500 font-bold' : 'text-emerald-500 font-bold';
+      document.getElementById('wizAllocBar').style.width = (budget > 0 ? Math.min(100, (alloc / budget) * 100) : 0) + '%';
+    }
+
+    function finishWizardSetup() {
+      const validCats = wizardCats.filter((c) => c.name.trim() && Number(c.cap) > 0);
+      const err = document.getElementById('wizStep2Error');
+      if (validCats.length === 0) {
+        err.textContent = 'Add at least one category with a name and cap > 0.';
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
+
+      realState = {
+        config: {
+          name: document.getElementById('wizName').value.trim(),
+          currency: document.getElementById('wizCurrency').value,
+          totalBudget: Number(document.getElementById('wizBudget').value),
+          windowStart: document.getElementById('wizStart').value,
+          windowEnd: document.getElementById('wizEnd').value,
+          categories: validCats.map((c) => ({ name: c.name.trim(), cap: Number(c.cap), color: c.color })),
+        },
+        approved: [],
+        quarantined: [],
+        blacklistedRefs: [],
+        receiptHashes: {},
+        auditTrail: [],
+        txnCounter: 1001,
+      };
+      isSandbox = false;
+      logAudit('WORKSPACE_CREATED', 'SYSTEM', `Initialized "${realState.config.name}" with budget ${fmtMoney(realState.config.totalBudget)}.`, 'INFO');
+      saveRealState();
+      enterAppShell();
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. ISOLATED DEMO SANDBOX MODE
+    // -----------------------------------------------------------------------
+    function createFreshSandboxState() {
+      return {
+        config: {
+          name: 'Demo Sandbox — College Fest Treasury',
+          currency: 'INR',
+          totalBudget: 100000,
+          windowStart: '2026-12-01',
+          windowEnd: '2026-12-15',
+          categories: [
+            { name: 'Stage & AV', cap: 35000, color: '#22d3ee' },
+            { name: 'Catering & Food', cap: 25000, color: '#10b981' },
+            { name: 'Tech & Printing', cap: 20000, color: '#8b5cf6' },
+            { name: 'Logistics & Decor', cap: 20000, color: '#f59e0b' },
+          ],
+        },
+        approved: [],
+        quarantined: [],
+        blacklistedRefs: [],
+        receiptHashes: {},
+        auditTrail: [],
+        txnCounter: 5001,
+      };
+    }
+
+    function launchSandboxFromWelcome() {
+      sandboxState = createFreshSandboxState();
+      isSandbox = true;
+      enterAppShell();
+      showToast('SANDBOX ACTIVE', 'Isolated demo workspace ready. Click "Simulate Live Audit Stream" below.', 'amber');
+    }
+
+    function toggleSandboxMode() {
+      stopSandboxStream();
+      if (!isSandbox) {
+        if (!sandboxState) sandboxState = createFreshSandboxState();
+        isSandbox = true;
+        showToast('SANDBOX MODE ON', 'Your real workspace is safely preserved in storage.', 'amber');
+      } else {
+        isSandbox = false;
+        if (!realState) {
+          document.getElementById('appShell').classList.add('hidden');
+          document.getElementById('setupWizardScreen').classList.remove('hidden');
+          return;
+        }
+        showToast('RETURNED TO REAL WORKSPACE', `Back in "${realState.config.name}".`, 'emerald');
+      }
+      renderAll();
+    }
+
+    function getSandboxSampleClaims() {
+      return [
+        { claimant: 'Stage Core', vendor: 'SoundCraft Pro AV', category: 'Stage & AV', amount: 22000, receiptDate: '2026-12-02', submissionDate: '2026-12-03', refId: 'UPI-8842109341' },
+        { claimant: 'Food Comm', vendor: 'Campus Spice Caterers', category: 'Catering & Food', amount: 16000, receiptDate: '2026-12-03', submissionDate: '2026-12-04', refId: 'UPI-7731904422' },
+        // Trap 1: Duplicate UPI Ref ID
+        { claimant: 'Volunteer / Rohan', vendor: 'SoundCraft Pro AV (Re-Claim)', category: 'Stage & AV', amount: 11000, receiptDate: '2026-12-04', submissionDate: '2026-12-05', refId: 'UPI-8842109341' },
+        { claimant: 'Design Team', vendor: 'PixelForge Printing', category: 'Tech & Printing', amount: 9500, receiptDate: '2026-12-03', submissionDate: '2026-12-04', refId: 'UPI-6619482015' },
+        // Trap 2: Future / Out-of-Window Date
+        { claimant: 'Stage Ops', vendor: 'NeonGlow LED Wall', category: 'Stage & AV', amount: 8500, receiptDate: '2026-12-19', submissionDate: '2026-12-05', refId: 'UPI-9901234567' },
+        // Trap 3: Category Budget Breach (Catering cap 25k, 16k spent)
+        { claimant: 'Food Comm', vendor: 'Midnight Snacks Co', category: 'Catering & Food', amount: 14000, receiptDate: '2026-12-05', submissionDate: '2026-12-05', refId: 'UPI-3391827465' },
+        // Trap 4: Suspicious Split-Bill (Same Vendor + Same Date, Different Ref ID)
+        { claimant: 'PR Team', vendor: 'PixelForge Printing', category: 'Tech & Printing', amount: 9500, receiptDate: '2026-12-03', submissionDate: '2026-12-05', refId: 'UPI-9988776655' },
+        { claimant: 'Logistics', vendor: 'GreenLeaf Canopies', category: 'Logistics & Decor', amount: 12000, receiptDate: '2026-12-04', submissionDate: '2026-12-05', refId: 'UPI-5520391188' },
+      ];
+    }
+
+    function toggleSandboxStream() {
+      if (streamTimer) { stopSandboxStream(); return; }
+      switchView('dashboard');
+      const items = getSandboxSampleClaims();
+      let idx = 0;
+      document.getElementById('btnStreamSim').textContent = 'Streaming (1/8)...';
+      streamTimer = setInterval(() => {
+        if (idx >= items.length) {
+          stopSandboxStream();
+          showToast('STREAM COMPLETE', 'All 8 sandbox claims audited live.', 'cyan');
+          return;
+        }
+        processClaim(items[idx], false);
+        idx++;
+        if (idx < items.length) document.getElementById('btnStreamSim').textContent = `Streaming (${idx + 1}/8)...`;
+      }, 800);
+    }
+
+    function stopSandboxStream() {
+      if (streamTimer) { clearInterval(streamTimer); streamTimer = null; }
+      const btn = document.getElementById('btnStreamSim');
+      if (btn) btn.textContent = 'Simulate Live Audit Stream';
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. DETERMINISTIC 5-RULE AUDIT ENGINE
+    // -----------------------------------------------------------------------
+    function getCategoryApprovedSpend(catName) {
+      return activeState().approved.filter((t) => t.category === catName).reduce((s, t) => s + Number(t.amount), 0);
+    }
+
+    function getTotalApprovedSpend() {
+      return activeState().approved.reduce((s, t) => s + Number(t.amount), 0);
+    }
+
+    function evaluateClaim(claim) {
+      const st = activeState();
+      const ref = norm(claim.refId);
+      const vendor = norm(claim.vendor);
+      const amount = Number(claim.amount);
+      const allExisting = [...st.approved, ...st.quarantined];
+
+      const violations = [];
+      const rules = {
+        DUPLICATE_REF_ID: { status: 'PASS', detail: 'Reference ID is unique.' },
+        DATE_MISMATCH: { status: 'PASS', detail: `Receipt date ${claim.receiptDate} is valid within audit window.` },
+        CATEGORY_BUDGET_BREACH: { status: 'PASS', detail: `Within ${claim.category} cap and Total Budget.` },
+        DUPLICATE_RECEIPT_HASH: { status: 'PASS', detail: claim.receiptHash ? `Unique SHA-256 fingerprint (${claim.receiptHash}).` : 'No image attached.' },
+        SUSPICIOUS_SPLIT_BILL: { status: 'PASS', detail: 'No repeated vendor/date split-bill pattern detected.' },
+      };
+
+      let matchedOriginal = null;
+
+      // Rule 1: DUPLICATE_REF_ID
+      if (st.blacklistedRefs.includes(ref)) {
+        const msg = `Reference ID ${ref} is permanently rejected & blacklisted.`;
+        rules.DUPLICATE_REF_ID = { status: 'FAIL', detail: msg };
+        violations.push({ code: 'DUPLICATE_REF_ID', label: 'BLACKLISTED REF ID', reason: msg });
+      } else {
+        const dup = allExisting.find((t) => norm(t.refId) === ref);
+        if (dup) {
+          matchedOriginal = dup;
+          const msg = `Duplicate Reference ID (${ref}) already exists on ${dup.id} (${dup.vendor}, ${fmtMoney(dup.amount)}).`;
+          rules.DUPLICATE_REF_ID = { status: 'FAIL', detail: msg };
+          violations.push({ code: 'DUPLICATE_REF_ID', label: 'DUPLICATE REF ID', reason: msg });
+        }
+      }
+
+      // Rule 2: DATE_MISMATCH
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const dErrs = [];
+      if (claim.receiptDate > todayStr) dErrs.push(`Receipt date (${claim.receiptDate}) is in the future.`);
+      if (claim.receiptDate > claim.submissionDate) dErrs.push(`Receipt date (${claim.receiptDate}) occurs after submission date (${claim.submissionDate}).`);
+      if (claim.receiptDate < st.config.windowStart || claim.receiptDate > st.config.windowEnd) {
+        dErrs.push(`Receipt date (${claim.receiptDate}) is outside valid audit window (${st.config.windowStart} to ${st.config.windowEnd}).`);
+      }
+      if (dErrs.length) {
+        const msg = dErrs.join(' ');
+        rules.DATE_MISMATCH = { status: 'FAIL', detail: msg };
+        violations.push({ code: 'DATE_MISMATCH', label: 'DATE MISMATCH', reason: msg });
+      }
+
+      // Rule 3: CATEGORY_BUDGET_BREACH (Category Cap + Total Budget)
+      const catObj = st.config.categories.find((c) => c.name === claim.category);
+      const catCap = catObj ? Number(catObj.cap) : 0;
+      const catSpent = getCategoryApprovedSpend(claim.category);
+      const totalSpent = getTotalApprovedSpend();
+      const bErrs = [];
+      if (catSpent + amount > catCap) {
+        bErrs.push(`Exceeds "${claim.category}" cap (${fmtMoney(catCap)}) by ${fmtMoney(catSpent + amount - catCap)}.`);
+      }
+      if (totalSpent + amount > st.config.totalBudget) {
+        bErrs.push(`Exceeds Total Budget (${fmtMoney(st.config.totalBudget)}) by ${fmtMoney(totalSpent + amount - st.config.totalBudget)}.`);
+      }
+      if (bErrs.length) {
+        const msg = bErrs.join(' ');
+        rules.CATEGORY_BUDGET_BREACH = { status: 'FAIL', detail: msg };
+        violations.push({ code: 'CATEGORY_BUDGET_BREACH', label: 'BUDGET BREACH', reason: msg });
+      }
+
+      // Rule 4: DUPLICATE_RECEIPT_HASH (Web Crypto SHA-256)
+      if (claim.receiptHash && st.receiptHashes[claim.receiptHash]) {
+        const prev = st.receiptHashes[claim.receiptHash];
+        const msg = `Duplicate receipt image detected! SHA-256 (${claim.receiptHash}) matches receipt already submitted on ${prev.claimId}.`;
+        rules.DUPLICATE_RECEIPT_HASH = { status: 'FAIL', detail: msg };
+        violations.push({ code: 'DUPLICATE_RECEIPT_HASH', label: 'DUPLICATE RECEIPT IMAGE', reason: msg });
+      }
+
+      // Rule 5: SUSPICIOUS_SPLIT_BILL
+      const split = allExisting.find((t) => norm(t.refId) !== ref && norm(t.vendor) === vendor && t.receiptDate === claim.receiptDate);
+      if (split) {
+        if (!matchedOriginal) matchedOriginal = split;
+        const msg = `Potential split-bill abuse: Same vendor "${claim.vendor}" on ${claim.receiptDate} already claimed on ${split.id} (${fmtMoney(split.amount)}) under a different Ref ID.`;
+        rules.SUSPICIOUS_SPLIT_BILL = { status: 'FAIL', detail: msg };
+        violations.push({ code: 'SUSPICIOUS_SPLIT_BILL', label: 'SPLIT-BILL SUSPECT', reason: msg });
+      }
+
+      return { passed: violations.length === 0, violations, rules, matchedOriginal };
+    }
+
+    function processClaim(raw, silent = false) {
+      const st = activeState();
+      const id = `CLM-${st.txnCounter++}`;
+      const claim = {
+        id,
+        claimant: (raw.claimant || 'Treasury User').trim(),
+        vendor: raw.vendor.trim(),
+        category: raw.category,
+        amount: Number(raw.amount),
+        refId: norm(raw.refId),
+        receiptDate: raw.receiptDate,
+        submissionDate: raw.submissionDate || raw.receiptDate,
+        receiptDataUrl: raw.receiptDataUrl || null,
+        receiptHash: raw.receiptHash || null,
+        createdAt: new Date().toLocaleTimeString('en-IN', { hour12: false }),
+      };
+
+      const res = evaluateClaim(claim);
+      if (claim.receiptHash && !st.receiptHashes[claim.receiptHash]) {
+        st.receiptHashes[claim.receiptHash] = { claimId: id };
+      }
+
+      if (res.passed) {
+        st.approved.unshift({ ...claim, status: 'APPROVED', rules: res.rules, violations: [], overridden: false });
+        logAudit('CLAIM_APPROVED', id, `${claim.vendor} (${fmtMoney(claim.amount)}) cleared all 5 rules.`, 'PASS');
+        if (!silent) showToast('VERIFIED', `${id} (${claim.vendor}) approved for ${fmtMoney(claim.amount)}.`, 'emerald');
+      } else {
+        st.quarantined.unshift({
+          ...claim,
+          status: 'QUARANTINED',
+          rules: res.rules,
+          violations: res.violations,
+          matchedOriginal: res.matchedOriginal ? {
+            id: res.matchedOriginal.id, vendor: res.matchedOriginal.vendor, amount: res.matchedOriginal.amount,
+            refId: res.matchedOriginal.refId, receiptDate: res.matchedOriginal.receiptDate,
+          } : null,
+          rejected: false,
+        });
+        const flags = res.violations.map((v) => v.label).join(', ');
+        logAudit('LEAK_QUARANTINED', id, `Blocked ${fmtMoney(claim.amount)} (${claim.vendor}). Flags: ${flags}`, 'BLOCK');
+        if (!silent) showToast('TRAP QUARANTINED', `${id} blocked (${flags}). Balance untouched.`, 'rose');
+      }
+
+      saveRealState();
+      if (!silent) renderAll();
+      return { passed: res.passed, amount: claim.amount };
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. INTERACTIVE HTML5 CANVAS LIVE AUDIT RADAR
+    // -----------------------------------------------------------------------
+    function initRadar() {
+      const canvas = document.getElementById('radarCanvas');
+      const tooltip = document.getElementById('radarTooltip');
+      const ctx = canvas.getContext('2d');
+
+      function resize() {
+        const w = Math.max(240, Math.floor(canvas.getBoundingClientRect().width));
+        canvas.width = w;
+        canvas.height = w;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const hit = radarBlips.find((b) => Math.hypot(mx - b.x, my - b.y) <= 12);
+        if (hit) {
+          tooltip.classList.remove('hidden');
+          tooltip.style.left = Math.min(rect.width - 140, mx + 14) + 'px';
+          tooltip.style.top = Math.max(10, my - 10) + 'px';
+          tooltip.innerHTML = `<div class="font-bold">${esc(hit.claim.vendor)}</div><div class="font-mono text-cyan-300">${fmtMoney(hit.claim.amount)} • ${hit.claim.status}</div>`;
+        } else {
+          tooltip.classList.add('hidden');
+        }
+      });
+
+      canvas.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const hit = radarBlips.find((b) => Math.hypot(mx - b.x, my - b.y) <= 12);
+        if (hit) openForensicModal(hit.claim.id);
+      });
+
+      function draw() {
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = Math.min(cx, cy) - 12;
+        ctx.clearRect(0, 0, w, h);
+
+        const isDark = document.documentElement.classList.contains('dark');
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = isDark ? 'rgba(9, 13, 22, 0.92)' : 'rgba(241, 245, 249, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.4)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        [0.25, 0.5, 0.75].forEach((f) => {
+          ctx.beginPath(); ctx.arc(cx, cy, r * f, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.16)'; ctx.lineWidth = 1; ctx.stroke();
+        });
+
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
+        ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
+        ctx.stroke();
+
+        // Sweep cone
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(radarAngle);
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.arc(0, 0, r, -0.5, 0); ctx.closePath();
+        const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
+        grad.addColorStop(0, 'rgba(34, 211, 238, 0.04)');
+        grad.addColorStop(1, 'rgba(34, 211, 238, 0.30)');
+        ctx.fillStyle = grad; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(r, 0);
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.restore();
+
+        // Blips
+        const st = activeState();
+        radarBlips = [];
+        if (st) {
+          const items = [...st.quarantined.slice(0, 10), ...st.approved.slice(0, 10)];
+          const pulse = (Math.sin(Date.now() / 240) + 1) / 2;
+          items.forEach((claim) => {
+            const seed = parseInt(shortHash(claim.id).slice(0, 4), 16);
+            const ang = ((seed % 360) * Math.PI) / 180;
+            const dist = claim.status === 'QUARANTINED' ? 0.32 + ((seed % 45) / 100) : 0.55 + ((seed % 35) / 100);
+            const bx = cx + Math.cos(ang) * (r * dist);
+            const by = cy + Math.sin(ang) * (r * dist);
+            const col = claim.status === 'QUARANTINED' ? '#f43f5e' : claim.overridden ? '#f59e0b' : '#10b981';
+            radarBlips.push({ x: bx, y: by, claim });
+
+            if (claim.status === 'QUARANTINED') {
+              ctx.beginPath(); ctx.arc(bx, by, 6 + pulse * 7, 0, Math.PI * 2);
+              ctx.strokeStyle = `rgba(244, 63, 94, ${0.7 - pulse * 0.5})`; ctx.lineWidth = 1.5; ctx.stroke();
+            }
+            ctx.beginPath(); ctx.arc(bx, by, 5, 0, Math.PI * 2);
+            ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 10; ctx.fill(); ctx.shadowBlur = 0;
+          });
+        }
+
+        radarAngle = (radarAngle + 0.024) % (Math.PI * 2);
+        requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    // -----------------------------------------------------------------------
+    // FORM HANDLERS, RECEIPT SHA-256 & CSV IMPORT
+    // -----------------------------------------------------------------------
+    function handleQuickClaimSubmit(e) {
+      e.preventDefault();
+      const today = new Date().toISOString().slice(0, 10);
+      const st = activeState();
+      const validDate = today >= st.config.windowStart && today <= st.config.windowEnd ? today : st.config.windowStart;
+      processClaim({
+        claimant: 'Quick Entry',
+        vendor: document.getElementById('qVendor').value,
+        category: document.getElementById('qCategory').value,
+        amount: Number(document.getElementById('qAmount').value),
+        refId: document.getElementById('qRefId').value,
+        receiptDate: validDate,
+        submissionDate: validDate,
+      });
+      e.target.reset();
+    }
+
+    function handleFullClaimSubmit(e) {
+      e.preventDefault();
+      processClaim({
+        claimant: document.getElementById('fClaimant').value,
+        vendor: document.getElementById('fVendor').value,
+        category: document.getElementById('fCategory').value,
+        amount: Number(document.getElementById('fAmount').value),
+        refId: document.getElementById('fRefId').value,
+        receiptDate: document.getElementById('fReceiptDate').value,
+        submissionDate: document.getElementById('fSubmissionDate').value,
+        receiptDataUrl: pendingReceipt?.dataUrl || null,
+        receiptHash: pendingReceipt?.hash || null,
+      });
+      e.target.reset();
+      clearReceipt();
+      setIntakeDefaultDates();
+    }
+
+    function handleReceiptDrop(e) {
+      e.preventDefault();
+      if (e.dataTransfer.files[0]) handleReceiptFile(e.dataTransfer.files[0]);
+    }
+
+    async function handleReceiptFile(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const buf = await file.arrayBuffer();
+      const hash = await sha256Hex(buf);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        pendingReceipt = { dataUrl: e.target.result, name: file.name, hash };
+        document.getElementById('receiptEmpty').classList.add('hidden');
+        document.getElementById('receiptLoaded').classList.remove('hidden');
+        document.getElementById('receiptThumb').src = pendingReceipt.dataUrl;
+        document.getElementById('receiptName').textContent = file.name;
+        document.getElementById('receiptHashText').textContent = `SHA-256: ${hash}`;
+        const dup = activeState().receiptHashes[hash];
+        const status = document.getElementById('receiptDupStatus');
+        status.textContent = dup ? `ALERT: Matches prior receipt on ${dup.claimId}` : 'VERIFIED: Unique receipt image';
+        status.className = dup ? 'text-[10px] font-mono text-rose-500 font-bold' : 'text-[10px] font-mono text-emerald-500';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearReceipt() {
+      pendingReceipt = null;
+      document.getElementById('fReceiptInput').value = '';
+      document.getElementById('receiptEmpty').classList.remove('hidden');
+      document.getElementById('receiptLoaded').classList.add('hidden');
+    }
+
+    function downloadCSVTemplate() {
+      const cat = activeState().config.categories[0]?.name || 'General';
+      const d = activeState().config.windowStart;
+      const csv = `Claimant,Vendor,Category,Amount,ReceiptDate,SubmissionDate,RefID\n"Treasury Team","Sample Vendor","${cat}",5000,"${d}","${d}","UPI-1000200030"`;
+      triggerDownload(csv, 'Zero-Leak-CSV-Template.csv', 'text/csv');
+    }
+
+    function downloadSampleTrapCSV() {
+      const rows = getSandboxSampleClaims().map((c) => `"${c.claimant}","${c.vendor}","${c.category}",${c.amount},"${c.receiptDate}","${c.submissionDate}","${c.refId}"`);
+      const csv = 'Claimant,Vendor,Category,Amount,ReceiptDate,SubmissionDate,RefID\n' + rows.join('\n');
+      triggerDownload(csv, 'Sample-Trap-Audit-Claims.csv', 'text/csv');
+      showToast('CSV DOWNLOADED', 'Drop Sample-Trap-Audit-Claims.csv into Add / Bulk Import to test.', 'emerald');
+    }
+
+    function handleCSVDrop(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('border-emerald-500');
+      if (e.dataTransfer.files[0]) handleCSVFile(e.dataTransfer.files[0]);
+    }
+
+    function handleCSVFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const lines = e.target.result.split(/\r?\n/).filter((l) => l.trim());
+        let app = 0, quar = 0, blocked = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g)?.map((s) => s.replace(/^"|"$/g, '').trim()) || lines[i].split(',').map((s) => s.trim());
+          if (cols.length < 7) continue;
+          const res = processClaim({
+            claimant: cols[0], vendor: cols[1], category: cols[2], amount: Number(cols[3]),
+            receiptDate: cols[4], submissionDate: cols[5], refId: cols[6],
+          }, true);
+          if (res.passed) app++; else { quar++; blocked += res.amount; }
+        }
+        renderAll();
+        const box = document.getElementById('csvResultBox');
+        box.classList.remove('hidden');
+        box.innerHTML = `<span class="text-emerald-500 font-bold">${app} Approved</span> • <span class="text-rose-500 font-bold">${quar} Quarantined</span> (${fmtMoney(blocked)} Saved)`;
+        showToast('CSV IMPORTED', `${app} Approved, ${quar} Quarantined.`, 'cyan');
+      };
+      reader.readAsText(file);
+    }
+
+    // -----------------------------------------------------------------------
+    // QUARANTINE WORKFLOWS & FORENSIC MODAL
+    // -----------------------------------------------------------------------
+    function openForensicModal(id) {
+      const st = activeState();
+      const item = st.quarantined.find((x) => x.id === id) || st.approved.find((x) => x.id === id);
+      if (!item) return;
+      document.getElementById('forensicSub').textContent = `${item.id} • ${item.vendor} • ${fmtMoney(item.amount)} • ${item.status}`;
+
+      const ruleDefs = [
+        ['DUPLICATE_REF_ID', 'Rule 1: Duplicate / Blacklisted Ref ID'],
+        ['DATE_MISMATCH', 'Rule 2: Date & Audit Window Integrity'],
+        ['CATEGORY_BUDGET_BREACH', 'Rule 3: Category & Total Budget Cap'],
+        ['DUPLICATE_RECEIPT_HASH', 'Rule 4: Receipt SHA-256 Fingerprint'],
+        ['SUSPICIOUS_SPLIT_BILL', 'Rule 5: Split-Bill Abuse Detection'],
+      ];
+
+      const rulesHtml = ruleDefs.map(([k, title]) => {
+        const r = item.rules?.[k] || { status: 'PASS', detail: 'Passed.' };
+        const fail = r.status === 'FAIL';
+        return `<div class="p-3 rounded-xl border ${fail ? 'bg-rose-500/10 border-rose-500/30' : 'bg-emerald-500/5 border-emerald-500/20'}">
+          <div class="flex justify-between text-xs font-bold"><span>${title}</span><span class="font-mono ${fail ? 'text-rose-500' : 'text-emerald-500'}">${r.status}</span></div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${esc(r.detail)}</p>
+        </div>`;
+      }).join('');
+
+      const collisionHtml = item.matchedOriginal ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
+            <div class="font-mono text-[10px] font-bold text-emerald-500">ORIGINAL (${item.matchedOriginal.id})</div>
+            <div class="font-bold mt-1">${esc(item.matchedOriginal.vendor)}</div>
+            <div class="font-mono">${esc(item.matchedOriginal.refId)} • ${fmtMoney(item.matchedOriginal.amount)}</div>
+          </div>
+          <div class="p-3 rounded-xl border border-rose-500/40 bg-rose-500/5">
+            <div class="font-mono text-[10px] font-bold text-rose-500">FLAGGED (${item.id})</div>
+            <div class="font-bold mt-1">${esc(item.vendor)}</div>
+            <div class="font-mono">${esc(item.refId)} • ${fmtMoney(item.amount)}</div>
+          </div>
+        </div>` : '';
+
+      document.getElementById('forensicBody').innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs p-3 rounded-xl bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800">
+          <div><div class="text-[10px] text-slate-500">Claimant</div><div class="font-semibold">${esc(item.claimant)}</div></div>
+          <div><div class="text-[10px] text-slate-500">Ref ID</div><div class="font-mono text-cyan-500">${esc(item.refId)}</div></div>
+          <div><div class="text-[10px] text-slate-500">Receipt Date</div><div class="font-mono">${item.receiptDate}</div></div>
+          <div><div class="text-[10px] text-slate-500">Category</div><div>${esc(item.category)}</div></div>
+        </div>
+        ${item.overridden ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs"><strong>Override Justification:</strong> ${esc(item.overrideReason)}</div>` : ''}
+        <div class="space-y-2">${rulesHtml}</div>
+        ${collisionHtml}
+        ${item.receiptDataUrl ? `<img src="${item.receiptDataUrl}" class="max-h-48 rounded-xl border border-slate-700" alt="Receipt" />` : ''}
+      `;
+      openModal('forensicModal');
+    }
+
+    function copyDisputeMessage(id) {
+      const q = activeState().quarantined.find((x) => x.id === id);
+      if (!q) return;
+      const msg = `⚠️ ZERO-LEAK AUDIT NOTICE — CLAIM QUARANTINED\nClaim: ${q.id} | Vendor: ${q.vendor} | Amount: ${fmtMoney(q.amount)} | Ref: ${q.refId}\nReasons:\n${q.violations.map((v, i) => `${i + 1}. [${v.label}] ${v.reason}`).join('\n')}`;
+      const ta = document.createElement('textarea');
+      ta.value = msg; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      showToast('COPIED', 'Dispute message copied for WhatsApp/Email.', 'cyan');
+    }
+
+    function permanentReject(id) {
+      const st = activeState();
+      const q = st.quarantined.find((x) => x.id === id);
+      if (!q) return;
+      q.rejected = true;
+      if (!st.blacklistedRefs.includes(q.refId)) st.blacklistedRefs.push(q.refId);
+      logAudit('PERMANENT_REJECT', q.id, `Rejected & blacklisted Ref ID ${q.refId}.`, 'BLOCK');
+      saveRealState(); renderAll();
+      showToast('REJECTED & BLACKLISTED', `Ref ID ${q.refId} permanently blocked.`, 'rose');
+    }
+
+    function openOverrideModal(id) {
+      const q = activeState().quarantined.find((x) => x.id === id);
+      if (!q) return;
+      document.getElementById('overrideClaimId').value = id;
+      document.getElementById('overrideInfo').textContent = `${q.id} • ${q.vendor} • ${fmtMoney(q.amount)}`;
+      document.getElementById('overrideReason').value = '';
+      openModal('overrideModal');
+    }
+
+    function submitOverride(e) {
+      e.preventDefault();
+      const st = activeState();
+      const id = document.getElementById('overrideClaimId').value;
+      const reason = document.getElementById('overrideReason').value.trim();
+      const idx = st.quarantined.findIndex((x) => x.id === id);
+      if (idx === -1) return;
+      const q = st.quarantined[idx];
+
+      // Strict budget cap check
+      const catCap = st.config.categories.find((c) => c.name === q.category)?.cap || 0;
+      if (getCategoryApprovedSpend(q.category) + q.amount > catCap || getTotalApprovedSpend() + q.amount > st.config.totalBudget) {
+        showToast('OVERRIDE BLOCKED', 'Still exceeds Category Cap or Total Budget. Increase budget in Settings first.', 'rose');
+        return;
+      }
+
+      st.quarantined.splice(idx, 1);
+      st.approved.unshift({ ...q, status: 'APPROVED', overridden: true, overrideReason: reason });
+      logAudit('TREASURER_OVERRIDE', q.id, `Override approved (${fmtMoney(q.amount)}). Reason: "${reason}"`, 'WARN');
+      saveRealState(); closeModal('overrideModal'); renderAll();
+      showToast('OVERRIDE APPROVED', `${q.id} moved to Approved Ledger.`, 'amber');
+    }
+
+    // -----------------------------------------------------------------------
+    // SETTINGS, BACKUPS & PRINT REPORT
+    // -----------------------------------------------------------------------
+    function saveWorkspaceSettings() {
+      const st = activeState();
+      st.config.name = document.getElementById('setName').value.trim() || st.config.name;
+      st.config.totalBudget = Math.max(100, Number(document.getElementById('setTotalBudget').value || st.config.totalBudget));
+      st.config.currency = document.getElementById('setCurrency').value;
+      st.config.windowStart = document.getElementById('setStart').value;
+      st.config.windowEnd = document.getElementById('setEnd').value;
+      logAudit('SETTINGS_UPDATED', 'CONFIG', `Updated budget/window (${fmtMoney(st.config.totalBudget)}).`, 'INFO');
+      saveRealState(); renderAll();
+    }
+
+    function updateSettingsCatCap(i, val) {
+      const st = activeState();
+      st.config.categories[i].cap = Math.max(0, Number(val || 0));
+      logAudit('CAP_EDITED', st.config.categories[i].name, `Cap updated to ${fmtMoney(st.config.categories[i].cap)}.`, 'INFO');
+      saveRealState(); renderAll();
+    }
+
+    function addSettingsCategory(e) {
+      e.preventDefault();
+      const st = activeState();
+      const name = document.getElementById('addCatName').value.trim();
+      const cap = Number(document.getElementById('addCatCap').value);
+      const color = document.getElementById('addCatColor').value;
+      if (!name || st.config.categories.some((c) => norm(c.name) === norm(name))) return;
+      st.config.categories.push({ name, cap, color });
+      logAudit('CATEGORY_ADDED', name, `Added category "${name}" (${fmtMoney(cap)}).`, 'INFO');
+      e.target.reset(); saveRealState(); renderAll();
+    }
+
+    function deleteSettingsCat(i) {
+      const st = activeState();
+      if (st.config.categories.length <= 1) return;
+      const rem = st.config.categories.splice(i, 1)[0];
+      logAudit('CATEGORY_REMOVED', rem.name, `Removed "${rem.name}".`, 'WARN');
+      saveRealState(); renderAll();
+    }
+
+    function exportLedgerCSV() {
+      const st = activeState();
+      const rows = st.approved.map((t) => `"${t.id}","${t.claimant}","${t.vendor}","${t.category}",${t.amount},"${t.refId}","${t.receiptDate}","${t.overridden ? 'OVERRIDE' : 'VERIFIED'}"`);
+      triggerDownload('ID,Claimant,Vendor,Category,Amount,RefID,ReceiptDate,Status\n' + rows.join('\n'), 'Zero-Leak-Approved-Ledger.csv', 'text/csv');
+    }
+
+    function exportJSONBackup() {
+      triggerDownload(JSON.stringify(activeState(), null, 2), `Zero-Leak-Backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+      showToast('BACKUP EXPORTED', 'Full workspace saved as .json.', 'emerald');
+    }
+
+    function importJSONBackup(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.config || !Array.isArray(parsed.approved)) throw new Error();
+          if (isSandbox) sandboxState = parsed; else { realState = parsed; saveRealState(); }
+          renderAll();
+          showToast('BACKUP RESTORED', `Loaded "${parsed.config.name}".`, 'emerald');
+        } catch {
+          showToast('INVALID BACKUP', 'Could not parse JSON backup file.', 'rose');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function printExecutiveReport() {
+      const st = activeState();
+      const spent = getTotalApprovedSpend();
+      const blocked = st.quarantined.reduce((s, q) => s + Number(q.amount), 0);
+      document.getElementById('printReportArea').innerHTML = `
+        <h1 style="font-size:22px;font-weight:800;">Zero-Leak Budget Audit Radar — Executive Report</h1>
+        <p style="font-size:12px;color:#475569;margin-bottom:16px;">Workspace: <strong>${esc(st.config.name)}</strong> | Window: ${st.config.windowStart} to ${st.config.windowEnd} | Head Hash: ${st.auditTrail[0]?.hash || 'GENESIS'}</p>
+        <p style="font-size:14px;margin-bottom:16px;">Total Budget: <strong>${fmtMoney(st.config.totalBudget)}</strong> | Approved Spend: <strong>${fmtMoney(spent)}</strong> | Remaining: <strong>${fmtMoney(st.config.totalBudget - spent)}</strong> | Blocked Savings: <strong style="color:#e11d48;">${fmtMoney(blocked)}</strong></p>
+        <p style="font-size:12px;">Verified Claims: ${st.approved.length} | Quarantined Leaks: ${st.quarantined.length}</p>
+      `;
+      window.print();
+    }
+
+    function confirmResetWorkspace() {
+      stopSandboxStream();
+      localStorage.removeItem(STORAGE_KEY);
+      realState = null; isSandbox = false;
+      closeModal('resetModal');
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('setupWizardScreen').classList.remove('hidden');
+      document.getElementById('wizStep2').classList.add('hidden');
+      document.getElementById('wizStep1').classList.remove('hidden');
+      wizardCats = [];
+      initWizardDefaults();
+    }
+
+    function triggerDownload(content, name, mime) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.download = name; a.click();
+    }
+
+    // -----------------------------------------------------------------------
+    // NAVIGATION & RENDERING
+    // -----------------------------------------------------------------------
+    function enterAppShell() {
+      document.getElementById('setupWizardScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      setIntakeDefaultDates();
+      switchView('dashboard');
+    }
+
+    function setIntakeDefaultDates() {
+      const st = activeState();
+      if (!st) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const d = today >= st.config.windowStart && today <= st.config.windowEnd ? today : st.config.windowStart;
+      document.getElementById('fReceiptDate').value = d;
+      document.getElementById('fSubmissionDate').value = d;
+    }
+
+    function toggleMobileSidebar() {
+      document.getElementById('sidebarNav').classList.toggle('-translate-x-full');
+      document.getElementById('mobileBackdrop').classList.toggle('hidden');
+    }
+
+    function switchView(view) {
+      currentView = view;
+      ['dashboard', 'intake', 'approved', 'quarantine', 'settings', 'audit'].forEach((v) => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        const btn = document.getElementById(`nav-${v}`);
+        btn.className = v === view
+          ? 'side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30 transition cursor-pointer'
+          : 'side-link w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition cursor-pointer';
+      });
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebarNav').classList.add('-translate-x-full');
+        document.getElementById('mobileBackdrop').classList.add('hidden');
+      }
+      renderAll();
+    }
+
+    function renderAll() {
+      const st = activeState();
+      if (!st) return;
+
+      // Header & Sandbox Mode styling
+      document.getElementById('headerWorkspaceName').textContent = st.config.name;
+      document.getElementById('sidebarWindowText').textContent = `${st.config.windowStart} → ${st.config.windowEnd}`;
+      const pill = document.getElementById('headerModePill');
+      const sBtn = document.getElementById('sandboxToggleBtn');
+      const sBar = document.getElementById('sandboxToolbar');
+
+      if (isSandbox) {
+        pill.textContent = 'SANDBOX MODE';
+        pill.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40';
+        sBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-500 text-slate-950 border border-amber-400 cursor-pointer';
+        document.getElementById('sandboxToggleLabel').textContent = 'Exit Sandbox';
+        sBar.classList.remove('hidden');
+      } else {
+        pill.textContent = 'LIVE WORKSPACE';
+        pill.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30';
+        sBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-amber-500/15 text-slate-700 dark:text-amber-300 border border-slate-300 dark:border-amber-500/30 cursor-pointer';
+        document.getElementById('sandboxToggleLabel').textContent = 'Sandbox Mode';
+        sBar.classList.add('hidden');
+      }
+
+      // KPIs
+      const spent = getTotalApprovedSpend();
+      const rem = st.config.totalBudget - spent;
+      const blocked = st.quarantined.reduce((s, q) => s + Number(q.amount), 0);
+      const pct = st.config.totalBudget > 0 ? (spent / st.config.totalBudget) * 100 : 0;
+
+      document.getElementById('kpiTotalBudget').textContent = fmtMoney(st.config.totalBudget);
+      document.getElementById('kpiWindowMeta').textContent = `${st.config.windowStart} → ${st.config.windowEnd}`;
+      document.getElementById('kpiApprovedSpend').textContent = fmtMoney(spent);
+      document.getElementById('kpiApprovedCount').textContent = `${st.approved.length} verified`;
+      document.getElementById('kpiUsedPct').textContent = `${pct.toFixed(1)}%`;
+      document.getElementById('kpiRemaining').textContent = fmtMoney(rem);
+      document.getElementById('kpiBlocked').textContent = fmtMoney(blocked);
+      document.getElementById('kpiBlockedCount').textContent = `${st.quarantined.length} traps quarantined`;
+
+      // Badges & Radar Empty State
+      document.getElementById('badgeApproved').textContent = st.approved.length;
+      document.getElementById('badgeQuarantine').textContent = st.quarantined.length;
+      document.getElementById('badgeAudit').textContent = st.auditTrail.length;
+      document.getElementById('radarEmptyOverlay').classList.toggle('hidden', st.approved.length + st.quarantined.length > 0);
+
+      // Category Dropdowns
+      const catOpts = st.config.categories.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+      ['qCategory', 'fCategory'].forEach((id) => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = catOpts;
+        if (st.config.categories.some((c) => c.name === prev)) el.value = prev;
+      });
+      const filterEl = document.getElementById('appCatFilter');
+      const prevF = filterEl.value || 'ALL';
+      filterEl.innerHTML = `<option value="ALL">All Categories</option>` + catOpts;
+      filterEl.value = prevF;
+
+      // Dashboard Category Bars
+      document.getElementById('dashCategoryBars').innerHTML = st.config.categories.map((c) => {
+        const s = getCategoryApprovedSpend(c.name);
+        const p = c.cap > 0 ? Math.min(100, (s / c.cap) * 100) : 0;
+        return `<div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="font-medium flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${c.color}"></span>${esc(c.name)}</span><span class="font-mono text-slate-500">${fmtMoney(s)} / ${fmtMoney(c.cap)}</span></div>
+          <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full transition-all duration-300" style="width:${p}%;background:${p >= 95 ? '#f43f5e' : c.color}"></div></div>
+        </div>`;
+      }).join('');
+
+      renderApproved();
+      renderQuarantine();
+      renderSettings();
+      renderAudit();
+      lucide.createIcons();
+    }
+
+    function renderApproved() {
+      const st = activeState();
+      const q = (document.getElementById('appSearch').value || '').toLowerCase();
+      const cat = document.getElementById('appCatFilter').value || 'ALL';
+      const sort = document.getElementById('appSort').value || 'newest';
+      let list = st.approved.filter((t) => (cat === 'ALL' || t.category === cat) && (!q || t.id.toLowerCase().includes(q) || t.vendor.toLowerCase().includes(q) || t.refId.toLowerCase().includes(q)));
+      if (sort === 'amountDesc') list.sort((a, b) => b.amount - a.amount);
+      else if (sort === 'amountAsc') list.sort((a, b) => a.amount - b.amount);
+
+      const body = document.getElementById('approvedBody');
+      if (!list.length) {
+        body.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No approved claims yet.</td></tr>`;
+        return;
+      }
+      body.innerHTML = list.map((t) => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <td class="py-3 px-4 font-mono font-bold text-emerald-500">${t.id}</td>
+          <td class="py-3 px-4"><div class="font-semibold">${esc(t.vendor)}</div><div class="text-[11px] text-slate-500">${esc(t.claimant)}</div></td>
+          <td class="py-3 px-4">${esc(t.category)}</td>
+          <td class="py-3 px-4 font-mono text-cyan-500">${esc(t.refId)}</td>
+          <td class="py-3 px-4 font-mono">${t.receiptDate}</td>
+          <td class="py-3 px-4 font-mono font-bold text-right">${fmtMoney(t.amount)}</td>
+          <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${t.overridden ? 'bg-amber-500/15 text-amber-500' : 'bg-emerald-500/15 text-emerald-500'}">${t.overridden ? 'OVERRIDE' : 'VERIFIED'}</span></td>
+          <td class="py-3 px-4 text-center"><button onclick="openForensicModal('${t.id}')" class="p-1 text-cyan-500 hover:underline cursor-pointer">Inspect</button></td>
+        </tr>`).join('');
+    }
+
+    function renderQuarantine() {
+      const st = activeState();
+      const q = (document.getElementById('quarSearch').value || '').toLowerCase();
+      const list = st.quarantined.filter((t) => !q || t.id.toLowerCase().includes(q) || t.vendor.toLowerCase().includes(q) || t.refId.toLowerCase().includes(q));
+      const box = document.getElementById('quarantineList');
+      if (!list.length) {
+        box.innerHTML = `<div class="py-12 text-center text-xs text-slate-500">Quarantine Vault is clear — zero disputed claims.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((item) => `
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#090d16] border ${item.rejected ? 'border-rose-500' : 'border-rose-500/35'} space-y-3">
+          <div class="flex flex-wrap justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2"><span class="font-mono text-xs font-bold text-rose-500">${item.id}</span><span class="font-bold text-sm">${esc(item.vendor)}</span>${item.rejected ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-rose-500 text-white">REJECTED</span>' : ''}</div>
+              <div class="text-[11px] font-mono text-slate-500">${esc(item.claimant)} • ${esc(item.category)} • ${esc(item.refId)} • ${item.receiptDate}</div>
+            </div>
+            <div class="font-mono text-base font-bold text-rose-500">${fmtMoney(item.amount)}</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">${item.violations.map((v) => `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">${esc(v.label)}</span>`).join('')}</div>
+          <ul class="text-xs text-rose-600 dark:text-rose-300 space-y-1">${item.violations.map((v) => `<li>▸ ${esc(v.reason)}</li>`).join('')}</ul>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button onclick="openForensicModal('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-800 cursor-pointer">Forensic Inspect</button>
+            <button onclick="copyDisputeMessage('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-800 cursor-pointer">Copy Dispute Message</button>
+            ${!item.rejected ? `<button onclick="openOverrideModal('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 cursor-pointer">Treasurer Override</button>` : ''}
+            ${!item.rejected ? `<button onclick="permanentReject('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30 cursor-pointer">Permanent Reject</button>` : ''}
+          </div>
+        </div>`).join('');
+    }
+
+    function renderSettings() {
+      const st = activeState();
+      document.getElementById('setName').value = st.config.name;
+      document.getElementById('setTotalBudget').value = st.config.totalBudget;
+      document.getElementById('setCurrency').value = st.config.currency;
+      document.getElementById('setStart').value = st.config.windowStart;
+      document.getElementById('setEnd').value = st.config.windowEnd;
+
+      document.getElementById('settingsCatList').innerHTML = st.config.categories.map((c, i) => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800">
+          <span class="text-xs font-medium flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${c.color}"></span>${esc(c.name)}</span>
+          <div class="flex items-center gap-2">
+            <input type="number" min="0" value="${c.cap}" onchange="updateSettingsCatCap(${i}, this.value)" class="w-28 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono text-right" />
+            <button onclick="deleteSettingsCat(${i})" class="p-1 text-slate-400 hover:text-rose-500 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </div>`).join('');
+    }
+
+    function renderAudit() {
+      const st = activeState();
+      const el = document.getElementById('auditTrailList');
+      if (!st.auditTrail.length) {
+        el.innerHTML = `<div class="py-10 text-center text-slate-500">No audit events yet.</div>`;
+        return;
+      }
+      el.innerHTML = st.auditTrail.map((l) => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#090d16] border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div><span class="text-slate-400">[${l.time}]</span> <strong class="text-cyan-500">${l.action}</strong> <span>(${esc(l.target)})</span> — ${esc(l.summary)}</div>
+          <div class="text-[10px] text-slate-500 shrink-0">HASH: <span class="text-cyan-500">${l.hash}</span></div>
+        </div>`).join('');
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); lucide.createIcons(); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function showToast(title, msg, color = 'cyan') {
+      const stack = document.getElementById('toastStack');
+      const cls = {
+        emerald: 'border-emerald-500/50 text-emerald-500',
+        rose: 'border-rose-500/50 text-rose-500',
+        amber: 'border-amber-500/50 text-amber-500',
+        cyan: 'border-cyan-500/50 text-cyan-500',
+      }[color] || 'border-cyan-500/50 text-cyan-500';
+      const el = document.createElement('div');
+      el.className = `toast-in pointer-events-auto p-3.5 rounded-xl bg-white dark:bg-slate-900 border ${cls} shadow-xl`;
+      el.innerHTML = `<div class="text-[11px] font-mono font-bold">${esc(title)}</div><div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">${esc(msg)}</div>`;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    window.onload = function () {
+      initTheme();
+      initWizardDefaults();
+      initRadar();
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          realState = JSON.parse(saved);
+          enterAppShell();
+        } else {
+          document.getElementById('setupWizardScreen').classList.remove('hidden');
+        }
+      } catch {
+        document.getElementById('setupWizardScreen').classList.remove('hidden');
+      }
+      lucide.createIcons();
+    };
+  </script>
+</body>
+</html>
