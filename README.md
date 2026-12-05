@@ -1,128 +1,164 @@
 # Zero-Leak Budget Audit Radar
 
-A browser-based budget and expense auditing dashboard for organizations, college festivals, and student clubs. It helps treasurers configure an approved budget, review expense claims, flag suspicious submissions, maintain an approved ledger, and inspect an audit activity trail.
+Zero-Leak Budget Audit Radar is a browser-based budget auditing and expense verification application designed for college festivals, student clubs, organizations, and treasury teams.
+
+It helps treasurers manage approved budgets, review expense claims, detect suspicious transactions, quarantine potentially fraudulent claims, and maintain an audit activity trail.
 
 ## Features
 
-- **First-run workspace setup:** Configure the organization name, currency, total budget, audit date window, and expense categories.
-- **Category budgets:** Define category-level spending caps and monitor allocated versus unallocated funds.
-- **Expense claim intake:** Add claims through the quick-entry or full claim forms.
-- **CSV import:** Import multiple expense claims from a CSV file. A downloadable CSV template is available in the application.
-- **Receipt fingerprinting:** Generate a SHA-256 fingerprint for an uploaded receipt and check whether the same receipt image has already been submitted.
-- **Automated claim checks:** Evaluate claims for duplicate or blacklisted reference IDs, dates outside the audit window, category or total budget-cap breaches, duplicate receipt hashes, and possible split-bill patterns.
-- **Approved ledger and quarantine:** Keep approved claims separate from claims that require review.
-- **Forensic inspection:** Inspect the rule results and available matching-claim information for a claim.
-- **Treasurer override:** Submit a written justification when overriding an eligible quarantined claim. Budget-cap checks still apply.
-- **Audit activity trail:** Record claim scans and workspace changes in the application's hash-linked audit trail.
-- **Dashboard and radar visualization:** View budget progress, claim status, and a visual representation of claim activity.
-- **Backup and reporting:** Export ledger data as CSV, export or import a JSON workspace backup, and generate a printable executive report.
-- **Sandbox mode:** Explore the application using sample claims and a simulated audit stream without using the production workspace data.
-- **Theme support:** Switch between dark and light themes.
+### 1. Workspace Setup
+- Create a workspace for an organization, college fest, or student club.
+- Configure the total approved budget.
+- Select a currency: INR, USD, EUR, or GBP.
+- Define the valid audit date window.
+- Create custom expense categories and assign individual budget caps.
+- Use predefined category templates for college festivals and student clubs.
 
-## Project structure
+### 2. Five-Rule Audit Engine
+
+Every submitted expense claim is evaluated against five automated checks:
+
+| Rule | Purpose |
+|---|---|
+| Duplicate Reference ID | Detects reused or blacklisted payment reference IDs. |
+| Date Mismatch | Flags future dates, receipt dates after submission dates, and expenses outside the configured audit window. |
+| Category Budget Breach | Detects claims that exceed their category allocation or total approved budget. |
+| Duplicate Receipt Hash | Uses SHA-256 fingerprints to identify previously submitted receipt images. |
+| Suspicious Split Bill | Flags claims involving the same vendor and receipt date but different payment reference IDs. |
+
+Claims that pass all five checks are approved. Claims that fail one or more checks are sent to quarantine for further inspection.
+
+### 3. Expense Claim Management
+- Submit claims through quick-entry and detailed claim forms.
+- Record claimant, vendor, category, amount, payment reference ID, and receipt dates.
+- Attach receipt images.
+- Generate SHA-256 fingerprints for uploaded receipts.
+- Import multiple expense claims using CSV files.
+- Download CSV templates for structured data entry.
+
+### 4. Quarantine and Forensic Inspection
+- Keep suspicious claims separate from approved transactions.
+- View the specific rules that caused a claim to be flagged.
+- Inspect matching transactions and potential duplicates.
+- Copy a generated dispute notice for a quarantined claim.
+- Permanently reject claims and blacklist their payment reference IDs.
+- Allow treasurer overrides with a mandatory written justification, subject to budget checks.
+
+### 5. Interactive Audit Radar
+- HTML5 Canvas-based radar visualization.
+- Visual representation of approved and quarantined claims.
+- Interactive claim markers with additional information.
+- Animated radar scanning effect.
+
+### 6. Dashboard and Reporting
+- Monitor total approved budget and spending.
+- Track remaining budget and quarantined amounts.
+- View category-wise spending and budget allocation.
+- Search, filter, and sort approved transactions.
+- Review quarantined claims.
+- Inspect the audit activity trail.
+- Export the approved ledger as CSV.
+- Export and import workspace backups as JSON.
+- Generate a printable executive report.
+
+### 7. Demo Sandbox
+- Launch an isolated demonstration workspace.
+- Test the five-rule audit engine using sample expense claims.
+- Simulate a live audit stream.
+- Demonstrate duplicate reference IDs, date mismatches, budget breaches, and suspicious split-bill patterns.
+- Switch between the sandbox and the real workspace without replacing the saved real workspace data.
+
+### 8. User Interface
+- Dark and light themes.
+- Responsive dashboard layout.
+- Interactive navigation and modals.
+- Toast notifications.
+- Visual budget progress indicators.
+
+## Technology Stack
+
+| Technology | Usage |
+|---|---|
+| HTML5 | Application structure and interface. |
+| CSS3 | Custom styling, animations, and visual effects. |
+| JavaScript | Application logic, state management, and audit engine. |
+| Tailwind CSS | Utility-based styling, loaded through CDN. |
+| Lucide Icons | Interface icons, loaded through CDN. |
+| HTML5 Canvas | Interactive audit radar visualization. |
+| Web Crypto API | SHA-256 receipt fingerprinting. |
+| Browser LocalStorage | Persistent workspace data. |
+| Google Fonts | Inter and JetBrains Mono typography. |
+
+## Project Structure
+
+The original version is intentionally maintained as a single-file application.
 
 ```text
 zero-leak-budget-audit-radar/
-├── index.html
-├── README.md
-├── css/
-│   └── styles.css
-└── js/
-    ├── core.js
-    ├── theme-wizard.js
-    ├── sandbox.js
-    ├── audit-engine.js
-    ├── radar.js
-    ├── intake.js
-    ├── quarantine.js
-    ├── settings.js
-    └── navigation.js
+└── index.html
 ```
 
-## File responsibilities
+The `index.html` file contains:
 
-| File | Responsibility |
-|---|---|
-| `index.html` | Main application markup, setup wizard, dashboard views, forms, modals, and script loading order. |
-| `css/styles.css` | Custom application styles, including the background grid and shared visual effects. |
-| `js/core.js` | Shared state, browser storage, currency formatting, text escaping, hashing helpers, and audit logging. |
-| `js/theme-wizard.js` | Dark/light theme initialization and switching. |
-| `js/sandbox.js` | First-run setup wizard, category templates, and workspace creation. |
-| `js/audit-engine.js` | Sandbox workspace state, sample claims, and simulated audit-stream controls. |
-| `js/radar.js` | Claim evaluation rules and claim processing. |
-| `js/intake.js` | Canvas-based audit radar visualization and its interactions. |
-| `js/quarantine.js` | Claim form handling, receipt uploads and hashing, CSV template generation, and CSV import. |
-| `js/settings.js` | Quarantine inspection, dispute-message copying, permanent rejection, and treasurer override workflows. |
-| `js/navigation.js` | Workspace settings, category management, ledger/backup exports, backup import, printable reports, and workspace reset. |
+- HTML markup for the complete application interface.
+- CSS styles and animations inside the `<style>` section.
+- JavaScript functions and application logic inside the `<script>` section.
+- Workspace setup, dashboard, expense forms, modals, and reporting components.
 
-The JavaScript files are loaded as regular browser scripts in a deliberate order. Keep the script tags at the bottom of `index.html` in their current order unless you also update dependencies between modules.
+No separate CSS or JavaScript files are required.
 
-## Getting started
+## Getting Started
 
-### Option 1: Open locally
+### Run Locally
 
-1. Download or clone the project.
-2. Keep the folder structure intact.
-3. Open `index.html` in a modern browser.
-4. Complete the first-run setup wizard to create a workspace.
+1. Download or clone the repository.
+2. Open the project directory.
+3. Open `index.html` in a modern web browser.
+4. Complete the workspace setup wizard.
+5. Start submitting and auditing expense claims.
 
-No build step, package installation, or backend server is required for the current version.
-
-### Option 2: Run with a local HTTP server
-
-Some browser APIs and file-handling behavior are more consistent when the application is served over HTTP. From the project directory, run:
+Alternatively, run a local HTTP server:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open:
+Open the following address in your browser:
 
 ```text
 http://localhost:8000
 ```
 
-Stop the server with `Ctrl+C` when finished.
+No build process, package manager, or backend server is required.
 
-## External dependencies
+## Data Storage
 
-The page loads these resources from public CDNs:
+The application uses browser LocalStorage to persist workspace information.
 
-- **Tailwind CSS** for utility-based styling.
-- **Lucide** for interface icons.
-- **Google Fonts** for Inter and JetBrains Mono.
+- Workspace configuration and transaction data are stored locally.
+- Data remains available when reopening the application in the same browser.
+- Data is not automatically synchronized across devices or browsers.
+- Clearing browser storage can permanently remove saved workspace information.
+- JSON backup and restore functionality is available within the application.
 
-An internet connection is therefore needed for those externally hosted resources to load. The application itself does not currently require a package manager or local dependency installation.
+## Security Considerations
 
-## Data storage and backups
+This is a client-side demonstration application. It does not provide server-side authentication, authorization, or independently verified financial records.
 
-- Workspace data is stored in the browser's `localStorage` on the device and browser where the application is used.
-- The selected theme is also stored in `localStorage`.
-- Data is not automatically synchronized between browsers or devices.
-- Clearing browser site data can remove the locally stored workspace. Export a JSON backup regularly if the data matters.
-- Use the application's JSON backup import/export controls to move or restore a workspace. CSV export is available for the approved ledger.
+Although the application includes SHA-256 receipt fingerprinting and a hash-linked audit activity trail, these mechanisms should not be treated as tamper-proof financial controls. Browser storage can be modified by someone with access to the device.
 
-## Important security and audit notes
+For production use, the application would require backend authentication, role-based access control, server-side validation, database persistence, and independently maintained audit records.
 
-This project is a client-side audit dashboard, not a secure financial backend. Browser storage can be modified by someone with access to the browser or device. The application's hash-linked audit trail is useful for recording activity within the application, but it should not be treated as independently tamper-proof, cryptographically signed, or equivalent to a server-side immutable audit log.
+## External Resources
 
-For real financial or organizational use, add server-side authentication, authorization, validated APIs, durable database storage, server-generated audit records, access controls, and tested backup/recovery procedures before relying on it for official records.
+The application loads the following resources through public CDNs:
 
-## Development notes
+- Tailwind CSS
+- Lucide Icons
+- Google Fonts
 
-- Keep `index.html`, `css/`, and `js/` together; the page references the styles and scripts using relative paths.
-- The JavaScript files use shared browser-level functions and state. They are not ES modules and do not use `import` or `export`.
-- If you move a function to another file, check whether other files call it and preserve the script loading order.
-- After changing JavaScript, check each file for syntax errors. For example:
-
-```bash
-for file in js/*.js; do
-  node --check "$file" || exit 1
-done
-```
-
-This checks JavaScript syntax; it does not replace testing the application in a browser.
+An internet connection is required for these external resources to load correctly.
 
 ## License
 
-No license is specified in this project. Add a `LICENSE` file before distributing or reusing the code under an open-source license.
+No license has been specified for this project.
